@@ -1,41 +1,45 @@
-"use server"
+"use server";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server-client";
 import { commentSchema, type CommentInput } from "@/lib/schemas";
 
 export async function createComment(
-    postId:number,
-    slug:string,
-    input:CommentInput
-){
-    const parsed = commentSchema.safeParse(input);
-    
-    if(!parsed.success){
-        return{ error: parsed.error.issues[0].message }
-        }
-        
-        const supabase = await createClient()
+  postId: number,
+  slug: string,
+  input: CommentInput,
+  parentId?: number | null
+) {
+  // Validate again on the server, never trust only the browser
+  const parsed = commentSchema.safeParse({
+    content: input.content,
+  });
 
-        const {
-            data:{user},
-        } = await supabase.auth.getUser()
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
 
-        if(!user){
-            return{ error:"You must be logged in to comment."}
-        }
+  const supabase = await createClient();
 
-            const { error } = await supabase.from("comments").insert({
-                content:parsed.data.content,
-                post_id:postId,
-                user_id:user.id
-            })
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-            if(error){
-                return{ error: error.message }
-            }
+  if (!user) {
+    return { error: "You must be logged in to comment." };
+  }
 
-            revalidatePath(`/${slug}`)
-            return{ error:null}
-        }
-    
+  const { error } = await supabase.from("comments").insert({
+    content: parsed.data.content,
+    post_id: postId,
+    user_id: user.id,
+    parent_id: parentId ?? null,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath(`/${slug}`);
+  return { error: null };
+}

@@ -3,25 +3,39 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server-client";
 import { postSchema, type PostInput } from "@/lib/schemas";
-import { slugify } from "@/lib/slugify";
 
-const MAX_IMAGE_SIZE = 5 * 1024 *1024
+const MAX_IMAGES = 5;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_EXT = /\.(jpe?g|png|gif|webp|avif|heic)$/i;
 
-export async function createPost(
-  input: PostInput & { image?: File |null }
-) {
-  // Validate again on the server, never trust only the browser
-  const parsed = postSchema.safeParse({
-    title: input.title,
-    content: input.content,
-  })
+function isImageFile(file: File) {
+  return file.type.startsWith("image/") || IMAGE_EXT.test(file.name);
+}
+
+function slugify(text: string) {
+  return (
+    text
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "post"
+  );
+}
+
+export async function createPost(input: PostInput & { images?: File[] }) {
+  const parsed = postSchema.safeParse(input);
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0].message };
   }
 
-  const supabase = await createClient();
+  const categoryId = Number(parsed.data.categoryId);
 
+  if (!Number.isInteger(categoryId) || categoryId <= 0) {
+    return { error: "Please choose a category." };
+  }
+
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -30,44 +44,69 @@ export async function createPost(
     return { error: "You must be logged in to create a post." };
   }
 
-  let imagePath: string | null = null;
-  const image = input.image;
+  const files = input.images ?? [];
 
-  if(image && image.size > 0){
-    if(!image.type.startsWith("image/")){
-      return{ error:"Only image files are allowed."}
+  if (files.length > MAX_IMAGES) {
+    return { error: "You can upload up to 5 images." };
+  }
+
+  for (const file of files) {
+    if (!isImageFile(file)) {
+      return { error: "Only image files are allowed." };
     }
-
-    if(image.size > MAX_IMAGE_SIZE) {
-      return { error: "Image must be 5 MB or smaller."}
-    }
-    
-    const extension = image.name.split(".").pop() ??"jpg";
-    imagePath = `${user.id}/${Date.now()}.${extension}`;
-
-    const{ error: uploadError } = await supabase.storage
-    .from("post-images")
-    .upload(imagePath, image, { contentType: image.type });
-
-    if(uploadError){
-      return{ error: uploadError.message }
+    if (file.size > MAX_IMAGE_BYTES) {
+      return { error: "Each image must be 5 MB or smaller." };
     }
   }
 
-  const slug = `${slugify(parsed.data.title)}-${Date.now()}`;
+  const slug =
+    slugify(parsed.data.title) + "-" + Date.now().toString(36);
 
-  const { error } = await supabase.from("posts").insert({
-    title: parsed.data.title,
-    content: parsed.data.content,
-    slug,
-    user_id: user.id,
-    image:imagePath,
-  });
+  const { data: post, error: postError } = await supabase
+    .from("posts")
+    .insert({
+      title: parsed.data.title,
+      content: parsed.data.content,
+      slug: slug,
+      user_id: user.id,
+      category_id: categoryId,
+    })
+    .select("id")
+    .single();
 
-  if (error) {
-    return { error: error.message };
+  if (postError) {
+    return { error: "Could not create post: " + postError.message };
+  }
+
+  for (const file of files) {
+    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const imagePath =
+      user.id +
+      "/" +
+      Date.now() +
+      "-" +
+      Math.random().toString(36).slice(2) +
+      "." +
+      extension;
+
+    const { error: uploadError } = await supabase.storage
+      .from("post-images")
+      .upload(imagePath, file);
+
+    if (uploadError) {
+      return { error: "Could not upload image: " + uploadError.message };
+    }
+
+    const { error: linkError } = await supabase
+      .from("post_images")
+      .insert({ post_id: post.id, image_path: imagePath });
+
+    if (linkError) {
+      return { error: "Could not save image: " + linkError.message };
+    }
   }
 
   revalidatePath("/");
-  return { error: null };
+
+  return { success: true, id: post.id };
 }
