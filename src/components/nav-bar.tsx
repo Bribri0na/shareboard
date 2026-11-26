@@ -8,6 +8,17 @@ export default async function NavBar() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const { data: profile } = user
+    ? await supabase
+        .from("users")
+        .select("username")
+        .eq("id", user.id)
+        .maybeSingle()
+    : { data: null };
+
+  const username = profile?.username ?? "";
+  const initial = username.charAt(0).toUpperCase() || "?";
+
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 text-white">
       <div className="flex items-center justify-between gap-4 px-6 py-3">
@@ -39,6 +50,17 @@ export default async function NavBar() {
                   Log out
                 </button>
               </form>
+              <Link
+                href="/profile"
+                className="ml-2 flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 hover:bg-white/20"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-orange-400 text-xs font-bold text-white">
+                  {initial}
+                </span>
+                <span className="text-sm font-semibold text-white">
+                  {username}
+                </span>
+              </Link>
             </>
           ) : (
             <>

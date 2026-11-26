@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { deletePost } from "@/actions/delete-post";
+import { Button } from "@/components/button";
 
 export default function DeletePostButton({ postId }: { postId: number }) {
   const router = useRouter();
@@ -27,13 +28,8 @@ export default function DeletePostButton({ postId }: { postId: number }) {
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleDelete}
-      disabled={isDeleting}
-      className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-    >
+    <Button variant="danger" onClick={handleDelete} disabled={isDeleting}>
       {isDeleting ? "Deleting..." : "Delete"}
-    </button>
+    </Button>
   );
 }
