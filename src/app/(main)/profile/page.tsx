@@ -1,7 +1,8 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server-client";
+import { ButtonLink } from "@/components/button";
 import DeletePostButton from "@/components/delete-post-button";
+import Link from "next/link";
 
 type ProfilePost = {
   id: number;
@@ -69,12 +70,11 @@ export default async function ProfilePage() {
         <p className="mt-1 text-sm text-zinc-400">
           {posts.length} {posts.length === 1 ? "post" : "posts"}
         </p>
-        <Link
-          href="/posts/new"
-          className="mt-6 inline-block rounded-full bg-white px-5 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-200"
-        >
-          Create post
-        </Link>
+        <div className="mt-6">
+          <ButtonLink href="/posts/new" variant="brand">
+            Create post
+          </ButtonLink>
+        </div>
       </section>
 
       {posts.length === 0 && (
@@ -110,13 +110,10 @@ export default async function ProfilePage() {
               </Link>
 
               <div className="flex gap-2 px-4 pb-4">
-                <Link
-                  href={"/" + post.slug + "/edit"}
-                  className="rounded-full border border-zinc-700 px-3 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
-                >
+                <ButtonLink href={"/" + post.slug + "/edit"} variant="secondary" size="sm">
                   Edit
-                </Link>
-                <DeletePostButton postId={post.id} />
+                </ButtonLink>
+                <DeletePostButton postId={post.id} size="sm" />
               </div>
             </article>
           </li>

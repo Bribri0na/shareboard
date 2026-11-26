@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server-client";
 import { logOut } from "@/actions/log-out";
+import { Button, ButtonLink } from "@/components/button";
 
 export default async function NavBar() {
   const supabase = await createClient();
@@ -33,22 +34,16 @@ export default async function NavBar() {
           <span className="text-lg font-bold text-white">ShareBoard</span>
         </Link>
 
-        <nav className="flex items-center gap-2 text-sm font-medium text-zinc-300">
+        <nav className="flex items-center gap-2 text-sm font-medium">
           {user ? (
             <>
-              <Link
-                href="/posts/new"
-                className="rounded-full bg-white px-4 py-1.5 font-semibold text-zinc-900 hover:bg-zinc-200"
-              >
+              <ButtonLink href="/posts/new" variant="brand">
                 Create post
-              </Link>
+              </ButtonLink>
               <form action={logOut}>
-                <button
-                  type="submit"
-                  className="rounded-full px-3 py-1.5 hover:bg-white/10 hover:text-white"
-                >
+                <Button type="submit" variant="ghost">
                   Log out
-                </button>
+                </Button>
               </form>
               <Link
                 href="/profile"
@@ -64,18 +59,12 @@ export default async function NavBar() {
             </>
           ) : (
             <>
-              <Link
-                href="/auth/login"
-                className="rounded-full px-3 py-1.5 hover:bg-white/10 hover:text-white"
-              >
+              <ButtonLink href="/auth/login" variant="ghost">
                 Log in
-              </Link>
-              <Link
-                href="/auth/signup"
-                className="rounded-full bg-white px-4 py-1.5 font-semibold text-zinc-900 hover:bg-zinc-200"
-              >
+              </ButtonLink>
+              <ButtonLink href="/auth/signup" variant="brand">
                 Sign up
-              </Link>
+              </ButtonLink>
             </>
           )}
         </nav>
